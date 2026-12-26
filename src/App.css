@@ -1206,6 +1206,117 @@
 }
 
 /* ===========================
+   Tactile Bouncy Hover Effects
+   =========================== */
+@keyframes button-bounce {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  38% {
+    transform: translateY(-3px) scale(1.035);
+  }
+  68% {
+    transform: translateY(0) scale(0.985);
+  }
+  100% {
+    transform: translateY(-1px) scale(1.015);
+  }
+}
+
+.btn-primary,
+.btn-sos,
+.btn-sos-cancel,
+.btn-sos-secondary,
+.btn-call-112,
+.btn-logout,
+.auth-tab,
+.icon-toggle,
+.link-btn,
+.report-delete-btn,
+.emergency-placard,
+.helpline-card,
+.directory-item {
+  transition:
+    transform 0.34s var(--ease-bounce),
+    box-shadow 0.22s ease,
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+  will-change: transform;
+}
+
+.btn-primary:hover:not(:disabled),
+.btn-sos:hover,
+.btn-sos-cancel:hover,
+.btn-sos-secondary:hover,
+.btn-call-112:hover,
+.btn-logout:hover,
+.report-delete-btn:hover {
+  animation: button-bounce 0.42s var(--ease-bounce) forwards;
+}
+
+.auth-tab:hover {
+  transform: translateY(-1px) scale(1.025);
+}
+
+.icon-toggle:hover {
+  transform: scale(1.14);
+}
+
+.link-btn {
+  display: inline-block;
+}
+
+.link-btn:hover {
+  transform: translateY(-1px) scale(1.03);
+}
+
+.emergency-placard:hover,
+.helpline-card:hover {
+  transform: translateY(-4px) scale(1.02);
+}
+
+.directory-item:hover {
+  transform: translateX(4px);
+}
+
+.btn-primary:active:not(:disabled),
+.btn-sos:active,
+.btn-sos-cancel:active,
+.btn-sos-secondary:active,
+.btn-call-112:active,
+.btn-logout:active,
+.auth-tab:active,
+.icon-toggle:active,
+.report-delete-btn:active,
+.emergency-placard:active,
+.helpline-card:active {
+  animation: none;
+  transform: translateY(1px) scale(0.96);
+  transition-duration: 0.1s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-primary,
+  .btn-sos,
+  .btn-sos-cancel,
+  .btn-sos-secondary,
+  .btn-call-112,
+  .btn-logout,
+  .auth-tab,
+  .icon-toggle,
+  .link-btn,
+  .report-delete-btn,
+  .emergency-placard,
+  .helpline-card,
+  .directory-item {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* ===========================
    Responsive
    =========================== */
 @media (max-width: 960px) {
