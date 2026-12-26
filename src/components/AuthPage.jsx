@@ -12,21 +12,23 @@ import {
   ArrowRightIcon,
   BrandShield,
   CheckCircleIcon,
-  ClockIcon,
   EyeIcon,
   EyeOffIcon,
   LockIcon,
   MailIcon,
   PhoneIcon,
-  ShieldCheckIcon,
 } from './Icons'
 
-const QUICK_NUMBERS = [
-  { code: '100', label: 'Police' },
-  { code: '101', label: 'Fire' },
-  { code: '108', label: 'Ambulance' },
-  { code: '1091', label: 'Women' },
+const HELPLINE_DIRECTORY = [
+  { code: '100', label: 'Police', note: 'Law & Patrol' },
+  { code: '101', label: 'Fire & Rescue', note: 'Emergency Fire' },
+  { code: '108', label: 'Ambulance', note: 'Medical Care' },
+  { code: '1091', label: 'Women Safety', note: '24×7 Support' },
+  { code: '1098', label: 'Child Helpline', note: 'Child Protection' },
+  { code: '1078', label: 'Disaster Relief', note: 'Flood & Rescue' },
 ]
+
+const CHAKRA_ANGLES = Array.from({ length: 24 }, (_, idx) => idx * 15)
 
 export default function AuthPage({ onAuthenticated }) {
   const [mode, setMode] = useState('login')
@@ -117,61 +119,98 @@ export default function AuthPage({ onAuthenticated }) {
 
       <div className="auth-layout">
         <aside className="auth-brand-panel" aria-label="About Bharat Rescue 112">
+          <svg
+            className="chakra-watermark"
+            viewBox="0 0 240 240"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle cx="120" cy="120" r="108" stroke="currentColor" strokeWidth="1.5" />
+            <circle cx="120" cy="120" r="96" stroke="currentColor" strokeWidth="0.8" />
+            <circle cx="120" cy="120" r="16" stroke="currentColor" strokeWidth="1.5" />
+            {CHAKRA_ANGLES.map((angle) => (
+              <line
+                key={angle}
+                x1="120"
+                y1="104"
+                x2="120"
+                y2="24"
+                stroke="currentColor"
+                strokeWidth="1"
+                transform={`rotate(${angle} 120 120)`}
+              />
+            ))}
+          </svg>
+
           <div className="brand-panel-inner">
-            <div className="brand-lockup">
-              <BrandShield size={48} />
-              <div>
-                <p className="brand-eyebrow">Unified Emergency Portal</p>
-                <h1 className="brand-title">Bharat Rescue 112</h1>
+            <header className="brand-masthead">
+              <div className="brand-lockup">
+                <BrandShield size={42} />
+                <div>
+                  <h1 className="brand-title">Bharat Rescue 112</h1>
+                  <p className="brand-eyebrow">Emergency Response Support System</p>
+                </div>
               </div>
-            </div>
+              <span className="brand-region-tag">IN · 24×7</span>
+            </header>
 
             <div className="brand-copy">
-              <h2>One trusted number. Coordinated help across India.</h2>
+              <div className="brand-kicker">
+                <span className="kicker-rule" aria-hidden="true" />
+                <span>National Public Safety Portal</span>
+              </div>
+              <h2>Help reaches faster when every second counts.</h2>
               <p>
-                Register with your email to access rapid incident reporting,
-                essential helplines, and personal emergency readiness tools.
+                Sign in with your email to file incident reports, track updates,
+                and keep India&apos;s essential emergency lines within reach.
               </p>
             </div>
 
-            <ul className="trust-list">
-              <li>
-                <span className="trust-icon">
-                  <ClockIcon />
-                </span>
-                <div>
-                  <strong>24×7 Emergency Access</strong>
-                  <span>Instant directory for Police, Fire, Medical &amp; Disaster units</span>
-                </div>
-              </li>
-              <li>
-                <span className="trust-icon">
-                  <ShieldCheckIcon />
-                </span>
-                <div>
-                  <strong>Email-Verified Account</strong>
-                  <span>Sign in securely using your registered email and password</span>
-                </div>
-              </li>
-              <li>
-                <span className="trust-icon">
-                  <PhoneIcon />
-                </span>
-                <div>
-                  <strong>Single National Code — 112</strong>
-                  <span>One-tap dialing directly from your device in critical moments</span>
-                </div>
-              </li>
-            </ul>
+            <a href="tel:112" className="emergency-placard">
+              <div className="placard-number">
+                <span>112</span>
+              </div>
+              <div className="placard-body">
+                <strong>Single National Emergency Number</strong>
+                <span>Police · Fire · Ambulance · Disaster Response</span>
+              </div>
+              <span className="placard-action" aria-hidden="true">
+                <PhoneIcon />
+              </span>
+            </a>
 
-            <div className="quick-strip" aria-label="Emergency helpline numbers">
-              {QUICK_NUMBERS.map((item) => (
-                <a key={item.code} href={`tel:${item.code}`} className="quick-pill">
-                  <span className="quick-code">{item.code}</span>
-                  <span className="quick-label">{item.label}</span>
-                </a>
-              ))}
+            <div className="directory-block" aria-label="Direct emergency helplines">
+              <div className="directory-header">
+                <span>Direct Helplines</span>
+                <span>Tap to dial</span>
+              </div>
+              <div className="directory-grid">
+                {HELPLINE_DIRECTORY.map((item) => (
+                  <a
+                    key={item.code}
+                    href={`tel:${item.code}`}
+                    className="directory-item"
+                  >
+                    <span className="directory-code">{item.code}</span>
+                    <span className="directory-meta">
+                      <strong>{item.label}</strong>
+                      <small>{item.note}</small>
+                    </span>
+                  </a>
+                ))}
+              </div>
             </div>
+
+            <footer className="brand-footer">
+              <span className="footer-status">
+                <span className="footer-dot" aria-hidden="true" />
+                Toll-free across all States &amp; UTs
+              </span>
+              <span className="footer-divider" aria-hidden="true">
+                |
+              </span>
+              <span>No login needed to call 112</span>
+            </footer>
           </div>
         </aside>
 
