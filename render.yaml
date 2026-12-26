@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: bharat-rescue-112-api
+    runtime: node
+    rootDir: server
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_SSL
+        value: "true"
+      - key: DB_SKIP_CREATE
+        value: "true"
+      - key: CLIENT_ORIGIN
+        sync: false
