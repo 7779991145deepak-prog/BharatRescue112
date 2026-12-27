@@ -7,6 +7,8 @@ import { loadEnv } from './env.js'
 loadEnv()
 
 const { connectDatabase, getCollection, toObjectId } = await import('./db.js')
+const { isSmsConfigured, sendSmsViaTwilio } = await import('./sms.js')
+const { isEmailConfigured, sendEmailViaBrevo } = await import('./email.js')
 const {
   SESSION_COOKIE_NAME,
   SESSION_DURATION_MS,
@@ -96,6 +98,10 @@ function formatNotificationDoc(doc) {
     channel: doc.channel,
     message: doc.message,
     deliveryStatus: doc.deliveryStatus,
+    smsStatus: doc.smsStatus || '',
+    emailStatus: doc.emailStatus || '',
+    smsSid: doc.smsSid || null,
+    emailMessageId: doc.emailMessageId || null,
     createdAt: doc.createdAt,
   }
 }
@@ -245,7 +251,12 @@ app.get('/api/health', async (_req, res) => {
     await db.command({ ping: 1 })
     dbReady = true
     dbErrorMessage = ''
-    res.json({ status: 'ok', database: 'mongodb connected' })
+    res.json({
+      status: 'ok',
+      database: 'mongodb connected',
+      smsConfigured: isSmsConfigured(),
+      emailConfigured: isEmailConfigured(),
+    })
   } catch (err) {
     dbReady = false
     dbErrorMessage = err.message || 'MongoDB connection failed.'
@@ -723,17 +734,9 @@ app.post('/api/sos', ensureDb, requireAuth, async (req, res, next) => {
       resolvedAt: null,
     })
 
-    const notifDocs = contacts.map((contact) => {
-      const channel = contact.email ? 'SMS + Email Ready' : 'SMS Ready'
-      return {
-        sosAlertId: alertInsert.insertedId,
-        contactId: contact._id,
-        contactName: contact.name,
-        contactRelationship: contact.relationship,
-        contactPhone: contact.phone,
-        contactEmail: contact.email || null,
-        channel,
-        message: buildSosMessage({
+    const notifDocs = await Promise.all(
+      contacts.map(async (contact) => {
+        const message = buildSosMessage({
           alertCode,
           userEmail: req.user.email,
           contactName: contact.name,
@@ -743,11 +746,49 @@ app.post('/api/sos', ensureDb, requireAuth, async (req, res, next) => {
           addressNote,
           mapsUrl,
           createdAt,
-        }),
-        deliveryStatus: 'Queued (Notification Logged)',
-        createdAt,
-      }
-    })
+        })
+
+        const subject = `URGENT SOS Alert (${alertCode}) — Bharat Rescue 112`
+        const [smsRes, emailRes] = await Promise.all([
+          sendSmsViaTwilio(contact.phone, message),
+          sendEmailViaBrevo({
+            toEmail: contact.email,
+            toName: contact.name,
+            subject,
+            textBody: message,
+            mapsUrl,
+          }),
+        ])
+
+        const statuses = []
+        if (smsRes.configured) statuses.push(smsRes.status)
+        if (contact.email && emailRes.configured) statuses.push(emailRes.status)
+
+        const deliveryStatus =
+          statuses.length > 0
+            ? statuses.join(' · ')
+            : 'Queued (Add Twilio/Brevo keys)'
+
+        const channel = contact.email ? 'SMS + Email' : 'SMS'
+
+        return {
+          sosAlertId: alertInsert.insertedId,
+          contactId: contact._id,
+          contactName: contact.name,
+          contactRelationship: contact.relationship,
+          contactPhone: contact.phone,
+          contactEmail: contact.email || null,
+          channel,
+          message,
+          deliveryStatus,
+          smsStatus: smsRes.status,
+          emailStatus: emailRes.status,
+          smsSid: smsRes.sid,
+          emailMessageId: emailRes.messageId,
+          createdAt,
+        }
+      }),
+    )
 
     const notifResult = await getCollection('sos_notifications').insertMany(
       notifDocs,

@@ -775,11 +775,11 @@ export default function Dashboard({
             </div>
 
             <p className="notif-gateway-note">
-              Notifications with exact GPS coordinates &amp; map links are saved in
-              MongoDB (`sos_notifications`). Because no external SMS/SMTP provider
-              API key is configured on this server, use the one-tap{' '}
-              <strong>Send SMS</strong>, <strong>Email</strong>, or{' '}
-              <strong>Call</strong> buttons above for instant carrier delivery.
+              Alerts &amp; exact GPS locations are saved in MongoDB
+              (`sos_notifications`). Automatic SMS (Twilio) and Email (Brevo)
+              send automatically once configured in Render / <code>server/.env</code>.
+              You can always use the one-tap <strong>Call</strong>,{' '}
+              <strong>Send SMS</strong>, or <strong>Email</strong> buttons above.
             </p>
           </section>
         )}
