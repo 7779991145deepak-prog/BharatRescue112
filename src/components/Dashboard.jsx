@@ -25,7 +25,6 @@ import {
   MapPinIcon,
   MessageIcon,
   NavigationIcon,
-  PhoneIcon,
   ShieldCheckIcon,
   SirenIcon,
   UsersIcon,
@@ -434,10 +433,6 @@ export default function Dashboard({
               <span className="user-dot" aria-hidden="true" />
               <span>{user.email}</span>
             </div>
-            <a href="tel:112" className="btn-call-112">
-              <PhoneIcon />
-              <span>Call 112</span>
-            </a>
             <button type="button" className="btn-logout" onClick={onLogout}>
               <LogOutIcon />
               <span>Sign out</span>
@@ -507,10 +502,6 @@ export default function Dashboard({
           </div>
 
           <div className="sos-board-meta">
-            <a href="tel:112" className="sos-direct-call">
-              <PhoneIcon />
-              <span>Direct Call 112</span>
-            </a>
             <button
               type="button"
               className="btn-edit-contacts-inline"
@@ -747,16 +738,12 @@ export default function Dashboard({
                     <pre className="notif-message">{notif.message}</pre>
 
                     <div className="notif-actions">
-                      <a href={`tel:${notif.contactPhone}`} className="notif-btn is-call">
-                        <PhoneIcon />
-                        Call
-                      </a>
                       <a href={smsHref} className="notif-btn">
                         <MessageIcon />
                         Send SMS
                       </a>
                       {mailHref && (
-                        <a href={mailHref} className="notif-btn">
+                        <a href={mailHref} className="notif-btn is-call">
                           <MailIcon />
                           Email
                         </a>
@@ -779,8 +766,8 @@ export default function Dashboard({
               Alerts &amp; exact GPS locations are saved in MongoDB
               (`sos_notifications`). Automatic SMS (Twilio) and Email (Brevo)
               send automatically once configured in Render / <code>server/.env</code>.
-              You can always use the one-tap <strong>Call</strong>,{' '}
-              <strong>Send SMS</strong>, or <strong>Email</strong> buttons above.
+              You can also use <strong>Send SMS</strong>, <strong>Email</strong>,
+              or <strong>Copy</strong> above anytime.
             </p>
           </section>
         )}
@@ -816,13 +803,6 @@ export default function Dashboard({
                 {contact.email && (
                   <span className="contact-summary-email">{contact.email}</span>
                 )}
-                <a
-                  href={`tel:${contact.phone}`}
-                  className="contact-quick-call"
-                >
-                  <PhoneIcon />
-                  <span>Call Now</span>
-                </a>
               </div>
             ))}
           </div>
@@ -832,14 +812,13 @@ export default function Dashboard({
         <section className="dash-section" aria-labelledby="helplines-heading">
           <div className="section-heading">
             <h2 id="helplines-heading">Official Emergency Helplines</h2>
-            <p>Tap any card to dial immediately.</p>
+            <p>National emergency reference numbers across India.</p>
           </div>
 
           <div className="helpline-grid">
             {HELPLINES.map(({ code, title, subtitle, tone, Icon }) => (
-              <a
+              <div
                 key={code}
-                href={`tel:${code}`}
                 className={`helpline-card tone-${tone}`}
               >
                 <div className="helpline-top">
@@ -850,7 +829,7 @@ export default function Dashboard({
                 </div>
                 <strong>{title}</strong>
                 <span>{subtitle}</span>
-              </a>
+              </div>
             ))}
           </div>
         </section>

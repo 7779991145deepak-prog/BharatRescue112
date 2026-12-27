@@ -166,7 +166,7 @@ export default function AuthPage({ onAuthenticated }) {
               </p>
             </div>
 
-            <a href="tel:112" className="emergency-placard">
+            <div className="emergency-placard">
               <div className="placard-number">
                 <span>112</span>
               </div>
@@ -174,29 +174,22 @@ export default function AuthPage({ onAuthenticated }) {
                 <strong>Single National Emergency Number</strong>
                 <span>Police · Fire · Ambulance · Disaster Response</span>
               </div>
-              <span className="placard-action" aria-hidden="true">
-                <PhoneIcon />
-              </span>
-            </a>
+            </div>
 
-            <div className="directory-block" aria-label="Direct emergency helplines">
+            <div className="directory-block" aria-label="Emergency helpline numbers">
               <div className="directory-header">
-                <span>Direct Helplines</span>
-                <span>Tap to dial</span>
+                <span>Emergency Helplines</span>
+                <span>24×7 Reference</span>
               </div>
               <div className="directory-grid">
                 {HELPLINE_DIRECTORY.map((item) => (
-                  <a
-                    key={item.code}
-                    href={`tel:${item.code}`}
-                    className="directory-item"
-                  >
+                  <div key={item.code} className="directory-item">
                     <span className="directory-code">{item.code}</span>
                     <span className="directory-meta">
                       <strong>{item.label}</strong>
                       <small>{item.note}</small>
                     </span>
-                  </a>
+                  </div>
                 ))}
               </div>
             </div>
@@ -204,12 +197,12 @@ export default function AuthPage({ onAuthenticated }) {
             <footer className="brand-footer">
               <span className="footer-status">
                 <span className="footer-dot" aria-hidden="true" />
-                Toll-free across all States &amp; UTs
+                Across all States &amp; UTs
               </span>
               <span className="footer-divider" aria-hidden="true">
                 |
               </span>
-              <span>No login needed to call 112</span>
+              <span>Register once for instant SOS alerts</span>
             </footer>
           </div>
         </aside>
@@ -418,8 +411,8 @@ export default function AuthPage({ onAuthenticated }) {
             <div className="auth-emergency-note">
               <PhoneIcon />
               <span>
-                Facing an immediate emergency? Call{' '}
-                <a href="tel:112">112</a> directly — no account required.
+                National emergency code: <strong>112</strong> — available 24×7
+                across India.
               </span>
             </div>
 
