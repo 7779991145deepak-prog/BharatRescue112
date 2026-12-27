@@ -461,17 +461,17 @@ export default function Dashboard({
               <span className="sos-status-dot" aria-hidden="true" />
               {activeAlert
                 ? `Active Alert · ${activeAlert.alertCode}`
-                : 'Account Established · 3 Contacts Ready'}
+                : `Account Established · ${contacts.length} Contacts Ready`}
             </span>
             <h1 id="sos-board-heading">
               {activeAlert
-                ? 'SOS alert dispatched to your 3 contacts.'
+                ? `SOS alert dispatched to your ${activeAlert.notifications.length} contacts.`
                 : 'Emergency SOS Board'}
             </h1>
             <p>
               {activeAlert
-                ? 'Your exact location is shown below and formatted notifications have been saved for all 3 emergency contacts.'
-                : 'Press the red SOS button in the center during an emergency. Your exact location will be detected immediately and shared with all 3 emergency contacts.'}
+                ? `Your exact location is shown below and formatted notifications have been saved for all ${activeAlert.notifications.length} emergency contacts.`
+                : `Press the red SOS button in the center during an emergency. Your exact location will be detected immediately and shared with all ${contacts.length} emergency contacts.`}
             </p>
           </div>
 
@@ -481,7 +481,7 @@ export default function Dashboard({
               className={`big-sos-btn ${isBusy ? 'is-busy' : ''} ${activeAlert ? 'is-active-pulse' : ''}`}
               onClick={handleBigSosClick}
               disabled={isBusy}
-              aria-label="Send SOS emergency alert with live location to all 3 emergency contacts"
+              aria-label={`Send SOS emergency alert with live location to all ${contacts.length} emergency contacts`}
             >
               <span className="big-sos-ring" aria-hidden="true" />
               <span className="big-sos-core">
@@ -497,7 +497,7 @@ export default function Dashboard({
                   {sosPhase === 'locating'
                     ? 'Detecting GPS…'
                     : sosPhase === 'sending'
-                      ? 'Alerting 3 contacts'
+                      ? `Alerting ${contacts.length} contacts`
                       : activeAlert
                         ? 'Tap to re-send'
                         : 'Press for Help'}
@@ -517,7 +517,7 @@ export default function Dashboard({
               onClick={onEditContacts}
             >
               <EditIcon />
-              <span>Edit 3 Contacts</span>
+              <span>Edit Contacts ({contacts.length})</span>
             </button>
           </div>
 
@@ -678,7 +678,8 @@ export default function Dashboard({
             <div className="active-alert-header">
               <div>
                 <h2 id="active-notif-heading">
-                  Alert Notifications Sent ({activeAlert.notifications.length}/3)
+                  Alert Notifications Sent ({activeAlert.notifications.length}/
+                  {contacts.length})
                 </h2>
                 <div className="detected-location-row">
                   <MapPinIcon />
@@ -784,11 +785,13 @@ export default function Dashboard({
           </section>
         )}
 
-        {/* REGISTERED 3 EMERGENCY CONTACTS */}
+        {/* REGISTERED EMERGENCY CONTACTS */}
         <section className="dash-section" aria-labelledby="contacts-heading">
           <div className="section-heading-row">
             <div className="section-heading">
-              <h2 id="contacts-heading">Your 3 Emergency Contacts</h2>
+              <h2 id="contacts-heading">
+                Your Emergency Contacts ({contacts.length})
+              </h2>
               <p>Automatically notified every time you press the SOS button.</p>
             </div>
             <button

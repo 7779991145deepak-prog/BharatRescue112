@@ -76,7 +76,7 @@ function App() {
     return <AuthPage onAuthenticated={handleAuthenticated} />
   }
 
-  const needsSetup = !user.setupCompleted || contacts.length < 3
+  const needsSetup = !user.setupCompleted || contacts.length < 2
   if (needsSetup || editingContacts) {
     return (
       <EmergencyContactsSetup

@@ -46,6 +46,10 @@ function buildInitialContacts(existing = []) {
   })
 }
 
+function isContactFilled(c) {
+  return Boolean(c.name.trim() || c.phone.trim() || c.email.trim())
+}
+
 function getContactErrors(contacts) {
   const phoneCounts = new Map()
   contacts.forEach((c) => {
@@ -56,6 +60,11 @@ function getContactErrors(contacts) {
   })
 
   return contacts.map((c) => {
+    const isOptionalBlank = c.slot === 3 && !isContactFilled(c)
+    if (isOptionalBlank) {
+      return { name: '', phone: '', email: '', skipped: true, isValid: true }
+    }
+
     const name = c.name.trim()
     const nameError =
       name.length === 0
@@ -76,7 +85,12 @@ function getContactErrors(contacts) {
       name: nameError,
       phone: phoneError,
       email: emailError,
-      isValid: !nameError && !phoneError && !emailError && Boolean(c.relationship.trim()),
+      skipped: false,
+      isValid:
+        !nameError &&
+        !phoneError &&
+        !emailError &&
+        Boolean(c.relationship.trim()),
     }
   })
 }
@@ -98,7 +112,9 @@ export default function EmergencyContactsSetup({
   const [isSaving, setIsSaving] = useState(false)
 
   const fieldErrors = getContactErrors(contacts)
-  const allContactsValid = fieldErrors.every((item) => item.isValid)
+  const activeCount = fieldErrors.filter((item) => !item.skipped).length
+  const allContactsValid =
+    activeCount >= 2 && fieldErrors.every((item) => item.isValid)
 
   function updateField(index, field, value) {
     setContacts((prev) =>
@@ -108,10 +124,12 @@ export default function EmergencyContactsSetup({
   }
 
   function showError(index, field) {
+    if (fieldErrors[index].skipped) return ''
     return (submitted || touched[`${index}-${field}`]) && fieldErrors[index][field]
   }
 
   function fieldClass(index, field, value) {
+    if (fieldErrors[index].skipped) return ''
     if (showError(index, field)) return 'is-invalid'
     if (
       (touched[`${index}-${field}`] || String(value || '').trim().length > 0) &&
@@ -137,13 +155,15 @@ export default function EmergencyContactsSetup({
       return
     }
 
-    const payload = contacts.map((c) => ({
-      slot: c.slot,
-      name: c.name.trim(),
-      relationship: c.relationship.trim(),
-      phone: normalizePhone(c.phone),
-      email: normalizeEmail(c.email),
-    }))
+    const payload = contacts
+      .filter((c, idx) => !fieldErrors[idx].skipped)
+      .map((c) => ({
+        slot: c.slot,
+        name: c.name.trim(),
+        relationship: c.relationship.trim(),
+        phone: normalizePhone(c.phone),
+        email: normalizeEmail(c.email),
+      }))
 
     setIsSaving(true)
     const result = await saveEmergencyContacts(payload)
@@ -203,7 +223,7 @@ export default function EmergencyContactsSetup({
             <span className="step-connector" aria-hidden="true" />
             <span className="step-pill is-current">
               <ShieldCheckIcon />
-              2. Three Emergency Contacts
+              2. Emergency Contacts (Min 2)
             </span>
             <span className="step-connector" aria-hidden="true" />
             <span className="step-pill">3. SOS Ready</span>
@@ -215,13 +235,13 @@ export default function EmergencyContactsSetup({
           </div>
           <h1>
             {isEditing
-              ? 'Update your 3 emergency contacts'
-              : 'Add your 3 trusted emergency contacts'}
+              ? 'Update your emergency contacts'
+              : 'Add at least 2 trusted emergency contacts'}
           </h1>
           <p>
-            Enter a <strong>valid mobile number</strong> and{' '}
-            <strong>valid email address</strong> for all 3 contacts. Saving is
-            enabled only when all 3 contacts are properly verified.
+            <strong>Contacts 1 &amp; 2 are required</strong> with a valid mobile
+            number and email address. <strong>Contact 3 is optional</strong> —
+            leave it blank if you only want to add 2 contacts.
           </p>
         </section>
 
@@ -234,97 +254,107 @@ export default function EmergencyContactsSetup({
 
         <form className="setup-form" onSubmit={handleSubmit} noValidate>
           <div className="contacts-form-grid">
-            {contacts.map((contact, idx) => (
-              <fieldset key={contact.slot} className="contact-form-card">
-                <legend className="contact-card-badge">
-                  Emergency Contact {contact.slot}
-                </legend>
+            {contacts.map((contact, idx) => {
+              const isOptional = contact.slot === 3
+              const star = isOptional && !isContactFilled(contact) ? '' : ' *'
 
-                <div className="field-group">
-                  <label htmlFor={`contact-name-${contact.slot}`}>Full name *</label>
-                  <div className="input-wrap">
-                    <UserIcon className="input-icon" />
-                    <input
-                      id={`contact-name-${contact.slot}`}
-                      type="text"
-                      placeholder="e.g., Rajesh Sharma"
-                      className={fieldClass(idx, 'name', contact.name)}
-                      value={contact.name}
-                      onChange={(e) => updateField(idx, 'name', e.target.value)}
-                      required
-                    />
+              return (
+                <fieldset key={contact.slot} className="contact-form-card">
+                  <legend className="contact-card-badge">
+                    Emergency Contact {contact.slot}
+                    {isOptional ? ' (Optional)' : ''}
+                  </legend>
+
+                  <div className="field-group">
+                    <label htmlFor={`contact-name-${contact.slot}`}>
+                      Full name{star}
+                    </label>
+                    <div className="input-wrap">
+                      <UserIcon className="input-icon" />
+                      <input
+                        id={`contact-name-${contact.slot}`}
+                        type="text"
+                        placeholder="e.g., Rajesh Sharma"
+                        className={fieldClass(idx, 'name', contact.name)}
+                        value={contact.name}
+                        onChange={(e) => updateField(idx, 'name', e.target.value)}
+                        required={!isOptional}
+                      />
+                    </div>
+                    {showError(idx, 'name') && (
+                      <span className="field-error-text">
+                        {fieldErrors[idx].name}
+                      </span>
+                    )}
                   </div>
-                  {showError(idx, 'name') && (
-                    <span className="field-error-text">
-                      {fieldErrors[idx].name}
-                    </span>
-                  )}
-                </div>
 
-                <div className="field-group">
-                  <label htmlFor={`contact-rel-${contact.slot}`}>Relationship *</label>
-                  <select
-                    id={`contact-rel-${contact.slot}`}
-                    value={contact.relationship}
-                    onChange={(e) =>
-                      updateField(idx, 'relationship', e.target.value)
-                    }
-                  >
-                    {RELATIONSHIPS.map((rel) => (
-                      <option key={rel} value={rel}>
-                        {rel}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="field-group">
-                  <label htmlFor={`contact-phone-${contact.slot}`}>
-                    Phone number *
-                  </label>
-                  <div className="input-wrap">
-                    <PhoneIcon className="input-icon" />
-                    <input
-                      id={`contact-phone-${contact.slot}`}
-                      type="tel"
-                      placeholder="+91 98234 56789"
-                      className={fieldClass(idx, 'phone', contact.phone)}
-                      value={contact.phone}
-                      onChange={(e) => updateField(idx, 'phone', e.target.value)}
-                      required
-                    />
+                  <div className="field-group">
+                    <label htmlFor={`contact-rel-${contact.slot}`}>
+                      Relationship{star}
+                    </label>
+                    <select
+                      id={`contact-rel-${contact.slot}`}
+                      value={contact.relationship}
+                      onChange={(e) =>
+                        updateField(idx, 'relationship', e.target.value)
+                      }
+                    >
+                      {RELATIONSHIPS.map((rel) => (
+                        <option key={rel} value={rel}>
+                          {rel}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                  {showError(idx, 'phone') && (
-                    <span className="field-error-text">
-                      {fieldErrors[idx].phone}
-                    </span>
-                  )}
-                </div>
 
-                <div className="field-group">
-                  <label htmlFor={`contact-email-${contact.slot}`}>
-                    Email address *
-                  </label>
-                  <div className="input-wrap">
-                    <MailIcon className="input-icon" />
-                    <input
-                      id={`contact-email-${contact.slot}`}
-                      type="email"
-                      placeholder="contact@gmail.com"
-                      className={fieldClass(idx, 'email', contact.email)}
-                      value={contact.email}
-                      onChange={(e) => updateField(idx, 'email', e.target.value)}
-                      required
-                    />
+                  <div className="field-group">
+                    <label htmlFor={`contact-phone-${contact.slot}`}>
+                      Phone number{star}
+                    </label>
+                    <div className="input-wrap">
+                      <PhoneIcon className="input-icon" />
+                      <input
+                        id={`contact-phone-${contact.slot}`}
+                        type="tel"
+                        placeholder="+91 98234 56789"
+                        className={fieldClass(idx, 'phone', contact.phone)}
+                        value={contact.phone}
+                        onChange={(e) => updateField(idx, 'phone', e.target.value)}
+                        required={!isOptional}
+                      />
+                    </div>
+                    {showError(idx, 'phone') && (
+                      <span className="field-error-text">
+                        {fieldErrors[idx].phone}
+                      </span>
+                    )}
                   </div>
-                  {showError(idx, 'email') && (
-                    <span className="field-error-text">
-                      {fieldErrors[idx].email}
-                    </span>
-                  )}
-                </div>
-              </fieldset>
-            ))}
+
+                  <div className="field-group">
+                    <label htmlFor={`contact-email-${contact.slot}`}>
+                      Email address{star}
+                    </label>
+                    <div className="input-wrap">
+                      <MailIcon className="input-icon" />
+                      <input
+                        id={`contact-email-${contact.slot}`}
+                        type="email"
+                        placeholder="contact@gmail.com"
+                        className={fieldClass(idx, 'email', contact.email)}
+                        value={contact.email}
+                        onChange={(e) => updateField(idx, 'email', e.target.value)}
+                        required={!isOptional}
+                      />
+                    </div>
+                    {showError(idx, 'email') && (
+                      <span className="field-error-text">
+                        {fieldErrors[idx].email}
+                      </span>
+                    )}
+                  </div>
+                </fieldset>
+              )
+            })}
           </div>
 
           <div className="setup-actions">
@@ -347,10 +377,10 @@ export default function EmergencyContactsSetup({
                 {isSaving
                   ? 'Saving contacts…'
                   : !allContactsValid
-                    ? 'Enter Valid Phone & Email for All 3'
+                    ? 'Enter Valid Phone & Email (Min 2)'
                     : isEditing
-                      ? 'Save Updated Contacts'
-                      : 'Save Contacts & Establish Account'}
+                      ? `Save ${activeCount} Contacts`
+                      : `Save ${activeCount} Contacts & Establish Account`}
               </span>
               {!isSaving && allContactsValid && <ArrowRightIcon />}
             </button>

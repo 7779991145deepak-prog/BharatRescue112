@@ -208,7 +208,7 @@ async function getSetupStatus(userId, storedFlag) {
   })
   return {
     contactCount,
-    setupCompleted: Boolean(storedFlag) && contactCount >= 3,
+    setupCompleted: Boolean(storedFlag) && contactCount >= 2,
   }
 }
 
@@ -444,22 +444,36 @@ app.get('/api/contacts', ensureDb, requireAuth, async (req, res, next) => {
 
 app.put('/api/contacts', ensureDb, requireAuth, async (req, res, next) => {
   const inputContacts = req.body?.contacts
-  if (!Array.isArray(inputContacts) || inputContacts.length !== 3) {
+  if (
+    !Array.isArray(inputContacts) ||
+    inputContacts.length < 2 ||
+    inputContacts.length > 3
+  ) {
     return res.status(400).json({
-      error: 'Please provide exactly 3 emergency contacts to complete setup.',
+      error: 'Please provide at least 2 emergency contacts (up to 3).',
     })
   }
 
   const normalized = []
   const seenPhones = new Set()
 
-  for (let i = 0; i < 3; i += 1) {
+  for (let i = 0; i < inputContacts.length; i += 1) {
     const raw = inputContacts[i] || {}
+    const slot = Number(raw.slot) || i + 1
+    if (slot < 1 || slot > 3) continue
+
     const name = String(raw.name || '').trim()
     const relationship = String(raw.relationship || '').trim()
-    const phone = normalizePhone(raw.phone)
-    const email = raw.email ? normalizeEmail(raw.email) : ''
-    const slot = i + 1
+    const rawPhone = String(raw.phone || '').trim()
+    const rawEmail = String(raw.email || '').trim()
+
+    // Contact 3 is optional if completely blank
+    if (slot === 3 && !name && !rawPhone && !rawEmail) {
+      continue
+    }
+
+    const phone = normalizePhone(rawPhone)
+    const email = rawEmail ? normalizeEmail(rawEmail) : ''
 
     if (name.length < 2) {
       return res.status(400).json({
@@ -481,7 +495,7 @@ app.put('/api/contacts', ensureDb, requireAuth, async (req, res, next) => {
         error: `Contact ${slot}: Relationship must be 60 characters or fewer.`,
       })
     }
-    const phoneError = validatePhone(phone)
+    const phoneError = validatePhone(rawPhone)
     if (phoneError) {
       return res.status(400).json({
         error: `Contact ${slot}: ${phoneError}`,
@@ -489,7 +503,7 @@ app.put('/api/contacts', ensureDb, requireAuth, async (req, res, next) => {
     }
     if (seenPhones.has(phone)) {
       return res.status(400).json({
-        error: `Contact ${slot}: Phone number must be unique across all 3 contacts.`,
+        error: `Contact ${slot}: Phone number must be unique across your emergency contacts.`,
       })
     }
     seenPhones.add(phone)
@@ -510,9 +524,16 @@ app.put('/api/contacts', ensureDb, requireAuth, async (req, res, next) => {
     })
   }
 
+  if (normalized.length < 2) {
+    return res.status(400).json({
+      error: 'Please enter at least 2 complete emergency contacts.',
+    })
+  }
+
   try {
     const contactsCol = getCollection('emergency_contacts')
     const now = new Date()
+    const savedSlots = normalized.map((c) => c.slot)
 
     for (const contact of normalized) {
       await contactsCol.updateOne(
@@ -535,6 +556,12 @@ app.put('/api/contacts', ensureDb, requireAuth, async (req, res, next) => {
       )
     }
 
+    // Remove slot 3 if the user cleared optional Contact 3
+    await contactsCol.deleteMany({
+      userId: req.userId,
+      slot: { $nin: savedSlots },
+    })
+
     await getCollection('users').updateOne(
       { _id: req.userId },
       { $set: { setupCompleted: true } },
@@ -546,8 +573,7 @@ app.put('/api/contacts', ensureDb, requireAuth, async (req, res, next) => {
       .toArray()
 
     res.json({
-      message:
-        'All 3 emergency contacts saved. Your account is now fully established.',
+      message: `${savedDocs.length} emergency contacts saved. Your account is now established.`,
       contacts: savedDocs.map(formatContactDoc),
       user: {
         ...req.user,
@@ -732,9 +758,9 @@ app.post('/api/sos', ensureDb, requireAuth, async (req, res, next) => {
       .sort({ slot: 1 })
       .toArray()
 
-    if (contacts.length < 3) {
+    if (contacts.length < 2) {
       return res.status(400).json({
-        error: 'Please save all 3 emergency contacts before triggering SOS.',
+        error: 'Please save at least 2 emergency contacts before triggering SOS.',
       })
     }
 
