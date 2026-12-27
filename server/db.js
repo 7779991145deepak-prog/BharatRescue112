@@ -1,106 +1,74 @@
-import mysql from 'mysql2/promise'
+import { MongoClient, ObjectId } from 'mongodb'
 
-const DATABASE_URL = process.env.DATABASE_URL || ''
-const DB_NAME = process.env.DB_NAME || 'bharat_rescue_112'
-const DB_SSL = String(process.env.DB_SSL || '').toLowerCase() === 'true'
-const DB_SKIP_CREATE =
-  String(process.env.DB_SKIP_CREATE || '').toLowerCase() === 'true'
+const MONGODB_URI =
+  process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/bharat_rescue_112'
+const MONGODB_DB_NAME = process.env.MONGODB_DB_NAME || ''
 
-function buildBaseConfig() {
-  if (DATABASE_URL) {
-    const parsed = new URL(DATABASE_URL)
-    return {
-      host: parsed.hostname,
-      port: Number(parsed.port || 3306),
-      user: decodeURIComponent(parsed.username),
-      password: decodeURIComponent(parsed.password),
-      database: parsed.pathname.replace(/^\//, '') || DB_NAME,
-      ...(DB_SSL || parsed.searchParams.get('ssl-mode') === 'REQUIRED'
-        ? { ssl: { rejectUnauthorized: true } }
-        : {}),
-    }
+let client = null
+let dbInstance = null
+
+function resolveDbName(uri) {
+  if (MONGODB_DB_NAME) return MONGODB_DB_NAME
+  try {
+    const parsed = new URL(uri)
+    const fromPath = parsed.pathname.replace(/^\//, '').trim()
+    if (fromPath) return fromPath
+  } catch {
+    // Fallback below
   }
-
-  return {
-    host: process.env.DB_HOST || '127.0.0.1',
-    port: Number(process.env.DB_PORT || 3306),
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASSWORD || '',
-    database: DB_NAME,
-    ...(DB_SSL ? { ssl: { rejectUnauthorized: true } } : {}),
-  }
+  return 'bharat_rescue_112'
 }
 
-const config = buildBaseConfig()
-const targetDatabase = config.database
+export function toObjectId(value) {
+  if (value instanceof ObjectId) return value
+  if (typeof value === 'string' && ObjectId.isValid(value)) {
+    return new ObjectId(value)
+  }
+  return null
+}
 
-export const pool = mysql.createPool({
-  ...config,
-  waitForConnections: true,
-  connectionLimit: 10,
-  queueLimit: 0,
-})
-
-export async function initializeDatabase() {
-  if (!DB_SKIP_CREATE) {
-    const adminConfig = { ...config }
-    delete adminConfig.database
-    try {
-      const adminConnection = await mysql.createConnection(adminConfig)
-      try {
-        const safeDbName = targetDatabase.replaceAll('`', '``')
-        await adminConnection.query(
-          `CREATE DATABASE IF NOT EXISTS \`${safeDbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
-        )
-      } finally {
-        await adminConnection.end()
-      }
-    } catch (err) {
-      // Managed cloud MySQL providers often disallow CREATE DATABASE because the DB already exists
-      if (
-        err.code !== 'ER_DBACCESS_DENIED_ERROR' &&
-        err.code !== 'ER_SPECIFIC_ACCESS_DENIED_ERROR'
-      ) {
-        throw err
-      }
-    }
+export async function connectDatabase() {
+  if (dbInstance && client) {
+    return dbInstance
   }
 
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS users (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      email VARCHAR(255) NOT NULL UNIQUE,
-      password_hash VARCHAR(255) NOT NULL,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )
-  `)
+  const nextClient = new MongoClient(MONGODB_URI, {
+    serverSelectionTimeoutMS: 5000,
+    connectTimeoutMS: 5000,
+  })
 
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS sessions (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      user_id INT NOT NULL,
-      token_hash CHAR(64) NOT NULL UNIQUE,
-      expires_at DATETIME NOT NULL,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      CONSTRAINT fk_sessions_user
-        FOREIGN KEY (user_id) REFERENCES users(id)
-        ON DELETE CASCADE
-    )
-  `)
+  await nextClient.connect()
+  const dbName = resolveDbName(MONGODB_URI)
+  const db = nextClient.db(dbName)
 
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS incidents (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      report_code VARCHAR(24) NOT NULL UNIQUE,
-      user_id INT NOT NULL,
-      category VARCHAR(80) NOT NULL,
-      location VARCHAR(255) NOT NULL,
-      details TEXT NOT NULL,
-      status VARCHAR(40) NOT NULL DEFAULT 'Received',
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      CONSTRAINT fk_incidents_user
-        FOREIGN KEY (user_id) REFERENCES users(id)
-        ON DELETE CASCADE
-    )
-  `)
+  await Promise.all([
+    db.collection('users').createIndex({ email: 1 }, { unique: true }),
+    db.collection('sessions').createIndex({ tokenHash: 1 }, { unique: true }),
+    db
+      .collection('sessions')
+      .createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    db
+      .collection('emergency_contacts')
+      .createIndex({ userId: 1, slot: 1 }, { unique: true }),
+    db.collection('sos_alerts').createIndex({ alertCode: 1 }, { unique: true }),
+    db.collection('sos_alerts').createIndex({ userId: 1, createdAt: -1 }),
+    db.collection('sos_notifications').createIndex({ sosAlertId: 1 }),
+    db.collection('incidents').createIndex({ reportCode: 1 }, { unique: true }),
+    db.collection('incidents').createIndex({ userId: 1, createdAt: -1 }),
+  ])
+
+  client = nextClient
+  dbInstance = db
+  return dbInstance
+}
+
+export function getDb() {
+  if (!dbInstance) {
+    throw new Error('MongoDB is not connected.')
+  }
+  return dbInstance
+}
+
+export function getCollection(name) {
+  return getDb().collection(name)
 }

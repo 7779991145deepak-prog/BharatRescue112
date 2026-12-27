@@ -424,8 +424,8 @@ export default function AuthPage({ onAuthenticated }) {
             </div>
 
             <p className="auth-storage-note">
-              Secured with Node.js, Express.js &amp; MySQL — passwords are salted
-              and hashed with scrypt.
+              Secured with Node.js, Express.js &amp; MongoDB — passwords are
+              salted and hashed with scrypt.
             </p>
           </div>
         </main>

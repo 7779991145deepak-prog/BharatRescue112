@@ -10,11 +10,9 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: DATABASE_URL
+      - key: MONGODB_URI
         sync: false
-      - key: DB_SSL
-        value: "true"
-      - key: DB_SKIP_CREATE
-        value: "true"
+      - key: MONGODB_DB_NAME
+        value: bharat_rescue_112
       - key: CLIENT_ORIGIN
         sync: false

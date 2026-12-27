@@ -52,10 +52,14 @@ async function request(path, options = {}) {
 
     const data = await response.json().catch(() => ({}))
     if (!response.ok) {
+      const fallbackError =
+        response.status >= 500
+          ? 'Backend server is not reachable on port 5000. Start the Express server (npm run server) and verify server/.env.'
+          : 'Request failed. Please try again.'
       return {
         ok: false,
         status: response.status,
-        error: data.error || 'Request failed. Please try again.',
+        error: data.error || fallbackError,
       }
     }
     return { ok: true, status: response.status, data }
@@ -114,4 +118,86 @@ export async function createIncident({ category, location, details }) {
 
 export async function deleteIncident(id) {
   return request(`/api/incidents/${id}`, { method: 'DELETE' })
+}
+
+export function normalizePhone(phone) {
+  return String(phone || '').replace(/[\s\-()]/g, '')
+}
+
+export function validatePhone(phone) {
+  const cleaned = normalizePhone(phone)
+  if (!cleaned) return 'Phone number is required.'
+  const digits = cleaned.startsWith('+') ? cleaned.slice(1) : cleaned
+  if (!/^\d{10,15}$/.test(digits)) {
+    return 'Enter a valid 10–15 digit phone number (e.g. +919876543210).'
+  }
+  return ''
+}
+
+export async function fetchContacts() {
+  const result = await request('/api/contacts', { method: 'GET' })
+  if (!result.ok) return result
+  return {
+    ok: true,
+    contacts: result.data.contacts || [],
+    setupCompleted: Boolean(result.data.setupCompleted),
+  }
+}
+
+export async function saveEmergencyContacts(contacts) {
+  const result = await request('/api/contacts', {
+    method: 'PUT',
+    body: JSON.stringify({ contacts }),
+  })
+  if (!result.ok) return result
+  return {
+    ok: true,
+    contacts: result.data.contacts || [],
+    user: result.data.user,
+    message: result.data.message,
+  }
+}
+
+export async function fetchSosAlerts() {
+  const result = await request('/api/sos', { method: 'GET' })
+  if (!result.ok) return result
+  return { ok: true, alerts: result.data.alerts || [] }
+}
+
+export async function triggerSosAlert(payload) {
+  const result = await request('/api/sos', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+  if (!result.ok) return result
+  return { ok: true, alert: result.data.alert }
+}
+
+export async function resolveSosAlert(id) {
+  return request(`/api/sos/${id}/resolve`, { method: 'PATCH' })
+}
+
+export async function reverseGeocodeLocation(latitude, longitude) {
+  const params = new URLSearchParams({
+    lat: String(latitude),
+    lng: String(longitude),
+  })
+  const result = await request(`/api/location/reverse?${params.toString()}`, {
+    method: 'GET',
+  })
+  if (!result.ok) return ''
+  return result.data.address || ''
+}
+
+export async function fetchIpLocation() {
+  const result = await request('/api/location/ip', { method: 'GET' })
+  if (!result.ok) return result
+  return {
+    ok: true,
+    latitude: result.data.latitude,
+    longitude: result.data.longitude,
+    accuracyMeters: result.data.accuracyMeters ?? 5000,
+    address: result.data.address || '',
+    source: result.data.source || 'Network IP',
+  }
 }
