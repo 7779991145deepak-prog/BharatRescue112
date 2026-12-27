@@ -35,7 +35,7 @@ const ALLOWED_CATEGORIES = new Set([
   'Disaster / Flood',
 ])
 
-const PHONE_DIGITS_REGEX = /^\d{10,15}$/
+const DUMMY_PHONES = new Set(['1234567890', '0123456789', '9876543210'])
 
 const app = express()
 app.use(express.json({ limit: '64kb' }))
@@ -62,15 +62,44 @@ let dbReady = false
 let dbErrorMessage = ''
 
 function normalizePhone(phone) {
-  return String(phone || '').replace(/[\s\-()]/g, '')
+  const cleaned = String(phone || '').replace(/[\s\-()]/g, '')
+  if (/^\+91[6-9]\d{9}$/.test(cleaned)) return cleaned
+  if (/^91[6-9]\d{9}$/.test(cleaned)) return `+${cleaned}`
+  if (/^[6-9]\d{9}$/.test(cleaned)) return `+91${cleaned}`
+  return cleaned
 }
 
 function validatePhone(phone) {
-  const cleaned = normalizePhone(phone)
-  if (!cleaned) return 'Phone number is required.'
-  const digits = cleaned.startsWith('+') ? cleaned.slice(1) : cleaned
-  if (!PHONE_DIGITS_REGEX.test(digits)) {
-    return 'Enter a valid 10–15 digit phone number (e.g. +919876543210 or 9876543210).'
+  const raw = String(phone || '').replace(/[\s\-()]/g, '')
+  if (!raw) return 'Phone number is required.'
+  if (/[^\d+]/.test(raw)) {
+    return 'Phone number can contain only digits and optional leading +.'
+  }
+
+  let subscriberDigits
+  if (/^\+91\d{10}$/.test(raw)) {
+    subscriberDigits = raw.slice(3)
+    if (!/^[6-9]/.test(subscriberDigits)) {
+      return 'Indian mobile numbers must start with 6, 7, 8, or 9.'
+    }
+  } else if (/^91\d{10}$/.test(raw)) {
+    subscriberDigits = raw.slice(2)
+    if (!/^[6-9]/.test(subscriberDigits)) {
+      return 'Indian mobile numbers must start with 6, 7, 8, or 9.'
+    }
+  } else if (/^\d{10}$/.test(raw)) {
+    subscriberDigits = raw
+    if (!/^[6-9]/.test(subscriberDigits)) {
+      return 'Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.'
+    }
+  } else if (/^\+[1-9]\d{7,14}$/.test(raw)) {
+    subscriberDigits = raw.slice(1)
+  } else {
+    return 'Enter a valid 10-digit Indian mobile number (e.g. 9823456789 or +919823456789).'
+  }
+
+  if (/^(\d)\1+$/.test(subscriberDigits) || DUMMY_PHONES.has(subscriberDigits)) {
+    return 'Please enter a real phone number, not a dummy/repeated number.'
   }
   return ''
 }
@@ -465,13 +494,11 @@ app.put('/api/contacts', ensureDb, requireAuth, async (req, res, next) => {
     }
     seenPhones.add(phone)
 
-    if (email) {
-      const emailError = validateEmail(email)
-      if (emailError) {
-        return res.status(400).json({
-          error: `Contact ${slot}: ${emailError}`,
-        })
-      }
+    const emailError = validateEmail(email)
+    if (emailError) {
+      return res.status(400).json({
+        error: `Contact ${slot}: ${emailError}`,
+      })
     }
 
     normalized.push({
@@ -479,7 +506,7 @@ app.put('/api/contacts', ensureDb, requireAuth, async (req, res, next) => {
       name,
       relationship,
       phone,
-      email: email || null,
+      email,
     })
   }
 

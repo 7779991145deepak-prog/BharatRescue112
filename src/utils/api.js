@@ -1,13 +1,32 @@
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+const EMAIL_REGEX =
+  /^[a-z0-9](?:[a-z0-9._%+-]{0,62}[a-z0-9])?@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i
+const BLOCKED_EMAIL_DOMAINS = new Set([
+  'example.com',
+  'example.org',
+  'test.com',
+  'fake.com',
+  'invalid.com',
+])
+const DUMMY_PHONES = new Set(['1234567890', '0123456789', '9876543210'])
 
 export function normalizeEmail(email) {
-  return email.trim().toLowerCase()
+  return String(email || '').trim().toLowerCase()
 }
 
 export function validateEmail(email) {
   const cleaned = normalizeEmail(email)
   if (!cleaned) return 'Email address is required.'
-  if (!EMAIL_REGEX.test(cleaned)) return 'Please enter a valid email address.'
+  if (cleaned.length > 255) return 'Email address is too long.'
+  if (cleaned.includes('..')) {
+    return 'Email address cannot contain consecutive dots.'
+  }
+  if (!EMAIL_REGEX.test(cleaned)) {
+    return 'Enter a valid email address (e.g. name@gmail.com).'
+  }
+  const domain = cleaned.split('@')[1]
+  if (BLOCKED_EMAIL_DOMAINS.has(domain)) {
+    return 'Please enter a real email address, not a placeholder.'
+  }
   return ''
 }
 
@@ -121,15 +140,44 @@ export async function deleteIncident(id) {
 }
 
 export function normalizePhone(phone) {
-  return String(phone || '').replace(/[\s\-()]/g, '')
+  const cleaned = String(phone || '').replace(/[\s\-()]/g, '')
+  if (/^\+91[6-9]\d{9}$/.test(cleaned)) return cleaned
+  if (/^91[6-9]\d{9}$/.test(cleaned)) return `+${cleaned}`
+  if (/^[6-9]\d{9}$/.test(cleaned)) return `+91${cleaned}`
+  return cleaned
 }
 
 export function validatePhone(phone) {
-  const cleaned = normalizePhone(phone)
-  if (!cleaned) return 'Phone number is required.'
-  const digits = cleaned.startsWith('+') ? cleaned.slice(1) : cleaned
-  if (!/^\d{10,15}$/.test(digits)) {
-    return 'Enter a valid 10–15 digit phone number (e.g. +919876543210).'
+  const raw = String(phone || '').replace(/[\s\-()]/g, '')
+  if (!raw) return 'Phone number is required.'
+  if (/[^\d+]/.test(raw)) {
+    return 'Phone number can contain only digits and optional leading +.'
+  }
+
+  let subscriberDigits
+  if (/^\+91\d{10}$/.test(raw)) {
+    subscriberDigits = raw.slice(3)
+    if (!/^[6-9]/.test(subscriberDigits)) {
+      return 'Indian mobile numbers must start with 6, 7, 8, or 9.'
+    }
+  } else if (/^91\d{10}$/.test(raw)) {
+    subscriberDigits = raw.slice(2)
+    if (!/^[6-9]/.test(subscriberDigits)) {
+      return 'Indian mobile numbers must start with 6, 7, 8, or 9.'
+    }
+  } else if (/^\d{10}$/.test(raw)) {
+    subscriberDigits = raw
+    if (!/^[6-9]/.test(subscriberDigits)) {
+      return 'Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.'
+    }
+  } else if (/^\+[1-9]\d{7,14}$/.test(raw)) {
+    subscriberDigits = raw.slice(1)
+  } else {
+    return 'Enter a valid 10-digit Indian mobile number (e.g. 9876543210 or +919876543210).'
+  }
+
+  if (/^(\d)\1+$/.test(subscriberDigits) || DUMMY_PHONES.has(subscriberDigits)) {
+    return 'Please enter a real phone number, not a dummy/repeated number.'
   }
   return ''
 }

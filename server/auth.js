@@ -3,7 +3,15 @@ import crypto from 'node:crypto'
 export const SESSION_COOKIE_NAME = 'br112_session'
 export const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+const EMAIL_REGEX =
+  /^[a-z0-9](?:[a-z0-9._%+-]{0,62}[a-z0-9])?@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i
+const BLOCKED_EMAIL_DOMAINS = new Set([
+  'example.com',
+  'example.org',
+  'test.com',
+  'fake.com',
+  'invalid.com',
+])
 
 export function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase()
@@ -13,7 +21,14 @@ export function validateEmail(email) {
   const cleaned = normalizeEmail(email)
   if (!cleaned) return 'Email address is required.'
   if (cleaned.length > 255) return 'Email address is too long.'
-  if (!EMAIL_REGEX.test(cleaned)) return 'Please enter a valid email address.'
+  if (cleaned.includes('..')) return 'Email address cannot contain consecutive dots.'
+  if (!EMAIL_REGEX.test(cleaned)) {
+    return 'Enter a valid email address (e.g. name@gmail.com).'
+  }
+  const domain = cleaned.split('@')[1]
+  if (BLOCKED_EMAIL_DOMAINS.has(domain)) {
+    return 'Please enter a real email address, not a placeholder.'
+  }
   return ''
 }
 

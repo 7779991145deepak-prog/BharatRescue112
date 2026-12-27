@@ -37,9 +37,46 @@ function buildInitialContacts(existing = []) {
     return {
       slot,
       name: match?.name || '',
-      relationship: match?.relationship || (slot === 1 ? 'Father' : slot === 2 ? 'Mother' : 'Friend'),
+      relationship:
+        match?.relationship ||
+        (slot === 1 ? 'Father' : slot === 2 ? 'Mother' : 'Friend'),
       phone: match?.phone || '',
       email: match?.email || '',
+    }
+  })
+}
+
+function getContactErrors(contacts) {
+  const phoneCounts = new Map()
+  contacts.forEach((c) => {
+    const norm = normalizePhone(c.phone)
+    if (norm && !validatePhone(c.phone)) {
+      phoneCounts.set(norm, (phoneCounts.get(norm) || 0) + 1)
+    }
+  })
+
+  return contacts.map((c) => {
+    const name = c.name.trim()
+    const nameError =
+      name.length === 0
+        ? 'Full name is required.'
+        : name.length < 2
+          ? 'Enter at least 2 characters.'
+          : ''
+
+    let phoneError = validatePhone(c.phone)
+    const normPhone = normalizePhone(c.phone)
+    if (!phoneError && phoneCounts.get(normPhone) > 1) {
+      phoneError = 'Each contact must have a unique phone number.'
+    }
+
+    const emailError = validateEmail(c.email)
+
+    return {
+      name: nameError,
+      phone: phoneError,
+      email: emailError,
+      isValid: !nameError && !phoneError && !emailError && Boolean(c.relationship.trim()),
     }
   })
 }
@@ -55,59 +92,58 @@ export default function EmergencyContactsSetup({
   const [contacts, setContacts] = useState(() =>
     buildInitialContacts(initialContacts),
   )
+  const [touched, setTouched] = useState({})
+  const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
+
+  const fieldErrors = getContactErrors(contacts)
+  const allContactsValid = fieldErrors.every((item) => item.isValid)
 
   function updateField(index, field, value) {
     setContacts((prev) =>
       prev.map((item, idx) => (idx === index ? { ...item, [field]: value } : item)),
     )
+    setTouched((prev) => ({ ...prev, [`${index}-${field}`]: true }))
+  }
+
+  function showError(index, field) {
+    return (submitted || touched[`${index}-${field}`]) && fieldErrors[index][field]
+  }
+
+  function fieldClass(index, field, value) {
+    if (showError(index, field)) return 'is-invalid'
+    if (
+      (touched[`${index}-${field}`] || String(value || '').trim().length > 0) &&
+      !fieldErrors[index][field]
+    ) {
+      return 'is-valid'
+    }
+    return ''
   }
 
   async function handleSubmit(event) {
     event.preventDefault()
+    setSubmitted(true)
     setError('')
 
-    const seenPhones = new Set()
-    const payload = []
-
-    for (let i = 0; i < 3; i += 1) {
-      const c = contacts[i]
-      const slot = i + 1
-      const name = c.name.trim()
-      const relationship = c.relationship.trim()
-      const phone = normalizePhone(c.phone)
-      const email = c.email.trim() ? normalizeEmail(c.email) : ''
-
-      if (name.length < 2) {
-        setError(`Contact ${slot}: Please enter their full name.`)
-        return
-      }
-      if (!relationship) {
-        setError(`Contact ${slot}: Please choose a relationship.`)
-        return
-      }
-      const phoneError = validatePhone(phone)
-      if (phoneError) {
-        setError(`Contact ${slot}: ${phoneError}`)
-        return
-      }
-      if (seenPhones.has(phone)) {
-        setError(`Contact ${slot}: Each emergency contact must have a different phone number.`)
-        return
-      }
-      seenPhones.add(phone)
-
-      if (email) {
-        const emailError = validateEmail(email)
-        if (emailError) {
-          setError(`Contact ${slot}: ${emailError}`)
-          return
-        }
-      }
-
-      payload.push({ slot, name, relationship, phone, email })
+    if (!allContactsValid) {
+      const firstInvalidIdx = fieldErrors.findIndex((item) => !item.isValid)
+      const slot = firstInvalidIdx + 1
+      const err = fieldErrors[firstInvalidIdx]
+      setError(
+        `Contact ${slot}: ${err.name || err.phone || err.email || 'Please complete all required fields.'}`,
+      )
+      return
     }
+
+    const payload = contacts.map((c) => ({
+      slot: c.slot,
+      name: c.name.trim(),
+      relationship: c.relationship.trim(),
+      phone: normalizePhone(c.phone),
+      email: normalizeEmail(c.email),
+    }))
 
     setIsSaving(true)
     const result = await saveEmergencyContacts(payload)
@@ -170,9 +206,7 @@ export default function EmergencyContactsSetup({
               2. Three Emergency Contacts
             </span>
             <span className="step-connector" aria-hidden="true" />
-            <span className="step-pill">
-              3. SOS Ready
-            </span>
+            <span className="step-pill">3. SOS Ready</span>
           </div>
 
           <div className="brand-kicker setup-kicker">
@@ -185,9 +219,9 @@ export default function EmergencyContactsSetup({
               : 'Add your 3 trusted emergency contacts'}
           </h1>
           <p>
-            {isEditing
-              ? 'Changes take effect immediately the next time you trigger an SOS alert.'
-              : 'Save 3 trusted people to completely establish your Bharat Rescue 112 account. Whenever you tap SOS, all three contacts receive an alert with your live location.'}
+            Enter a <strong>valid mobile number</strong> and{' '}
+            <strong>valid email address</strong> for all 3 contacts. Saving is
+            enabled only when all 3 contacts are properly verified.
           </p>
         </section>
 
@@ -214,11 +248,17 @@ export default function EmergencyContactsSetup({
                       id={`contact-name-${contact.slot}`}
                       type="text"
                       placeholder="e.g., Rajesh Sharma"
+                      className={fieldClass(idx, 'name', contact.name)}
                       value={contact.name}
                       onChange={(e) => updateField(idx, 'name', e.target.value)}
                       required
                     />
                   </div>
+                  {showError(idx, 'name') && (
+                    <span className="field-error-text">
+                      {fieldErrors[idx].name}
+                    </span>
+                  )}
                 </div>
 
                 <div className="field-group">
@@ -247,28 +287,41 @@ export default function EmergencyContactsSetup({
                     <input
                       id={`contact-phone-${contact.slot}`}
                       type="tel"
-                      placeholder="+91 98765 43210"
+                      placeholder="+91 98234 56789"
+                      className={fieldClass(idx, 'phone', contact.phone)}
                       value={contact.phone}
                       onChange={(e) => updateField(idx, 'phone', e.target.value)}
                       required
                     />
                   </div>
+                  {showError(idx, 'phone') && (
+                    <span className="field-error-text">
+                      {fieldErrors[idx].phone}
+                    </span>
+                  )}
                 </div>
 
                 <div className="field-group">
                   <label htmlFor={`contact-email-${contact.slot}`}>
-                    Email address (optional)
+                    Email address *
                   </label>
                   <div className="input-wrap">
                     <MailIcon className="input-icon" />
                     <input
                       id={`contact-email-${contact.slot}`}
                       type="email"
-                      placeholder="contact@example.com"
+                      placeholder="contact@gmail.com"
+                      className={fieldClass(idx, 'email', contact.email)}
                       value={contact.email}
                       onChange={(e) => updateField(idx, 'email', e.target.value)}
+                      required
                     />
                   </div>
+                  {showError(idx, 'email') && (
+                    <span className="field-error-text">
+                      {fieldErrors[idx].email}
+                    </span>
+                  )}
                 </div>
               </fieldset>
             ))}
@@ -288,16 +341,18 @@ export default function EmergencyContactsSetup({
             <button
               type="submit"
               className="btn-primary setup-submit-btn"
-              disabled={isSaving}
+              disabled={isSaving || !allContactsValid}
             >
               <span>
                 {isSaving
                   ? 'Saving contacts…'
-                  : isEditing
-                    ? 'Save Updated Contacts'
-                    : 'Save Contacts & Establish Account'}
+                  : !allContactsValid
+                    ? 'Enter Valid Phone & Email for All 3'
+                    : isEditing
+                      ? 'Save Updated Contacts'
+                      : 'Save Contacts & Establish Account'}
               </span>
-              {!isSaving && <ArrowRightIcon />}
+              {!isSaving && allContactsValid && <ArrowRightIcon />}
             </button>
           </div>
         </form>

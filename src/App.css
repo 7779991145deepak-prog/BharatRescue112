@@ -1502,6 +1502,29 @@
   min-width: 260px;
 }
 
+.setup-submit-btn:disabled {
+  background: #94a3b8;
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.9;
+}
+
+.input-wrap input.is-invalid {
+  border-color: var(--crimson-600);
+  box-shadow: 0 0 0 3px rgba(200, 30, 43, 0.1);
+}
+
+.input-wrap input.is-valid {
+  border-color: #16a34a;
+}
+
+.field-error-text {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #b91c1c;
+  line-height: 1.35;
+}
+
 .btn-secondary-outline {
   height: 40px;
   padding: 0 16px;
