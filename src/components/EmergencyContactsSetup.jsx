@@ -46,13 +46,10 @@ function buildInitialContacts(existing = []) {
   })
 }
 
-function isContactFilled(c) {
-  return Boolean(c.name.trim() || c.phone.trim() || c.email.trim())
-}
-
-function getContactErrors(contacts) {
+function getContactErrors(contacts, includeThird) {
   const phoneCounts = new Map()
   contacts.forEach((c) => {
+    if (c.slot === 3 && !includeThird) return
     const norm = normalizePhone(c.phone)
     if (norm && !validatePhone(c.phone)) {
       phoneCounts.set(norm, (phoneCounts.get(norm) || 0) + 1)
@@ -60,8 +57,7 @@ function getContactErrors(contacts) {
   })
 
   return contacts.map((c) => {
-    const isOptionalBlank = c.slot === 3 && !isContactFilled(c)
-    if (isOptionalBlank) {
+    if (c.slot === 3 && !includeThird) {
       return { name: '', phone: '', email: '', skipped: true, isValid: true }
     }
 
@@ -106,21 +102,46 @@ export default function EmergencyContactsSetup({
   const [contacts, setContacts] = useState(() =>
     buildInitialContacts(initialContacts),
   )
+  const [includeThird, setIncludeThird] = useState(() =>
+    initialContacts.some(
+      (item) =>
+        Number(item.slot) === 3 &&
+        Boolean(item.name?.trim() || item.phone?.trim() || item.email?.trim()),
+    ),
+  )
   const [touched, setTouched] = useState({})
   const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
 
-  const fieldErrors = getContactErrors(contacts)
-  const activeCount = fieldErrors.filter((item) => !item.skipped).length
-  const allContactsValid =
-    activeCount >= 2 && fieldErrors.every((item) => item.isValid)
+  const fieldErrors = getContactErrors(contacts, includeThird)
+  const activeCount = includeThird ? 3 : 2
+  const allContactsValid = fieldErrors.every((item) => item.isValid)
 
   function updateField(index, field, value) {
     setContacts((prev) =>
       prev.map((item, idx) => (idx === index ? { ...item, [field]: value } : item)),
     )
     setTouched((prev) => ({ ...prev, [`${index}-${field}`]: true }))
+  }
+
+  function handleRemoveThird() {
+    setIncludeThird(false)
+    setContacts((prev) =>
+      prev.map((item) =>
+        item.slot === 3
+          ? { ...item, name: '', relationship: 'Friend', phone: '', email: '' }
+          : item,
+      ),
+    )
+    setTouched((prev) => {
+      const next = { ...prev }
+      delete next['2-name']
+      delete next['2-phone']
+      delete next['2-email']
+      return next
+    })
+    setError('')
   }
 
   function showError(index, field) {
@@ -156,7 +177,7 @@ export default function EmergencyContactsSetup({
     }
 
     const payload = contacts
-      .filter((c, idx) => !fieldErrors[idx].skipped)
+      .filter((c) => c.slot !== 3 || includeThird)
       .map((c) => ({
         slot: c.slot,
         name: c.name.trim(),
@@ -189,7 +210,9 @@ export default function EmergencyContactsSetup({
             <div>
               <strong>Bharat Rescue 112</strong>
               <span>
-                {isEditing ? 'Manage Emergency Contacts' : 'Account Setup · Step 2 of 2'}
+                {isEditing
+                  ? 'Manage Emergency Contacts'
+                  : 'Account Setup · Step 2 of 2'}
               </span>
             </div>
           </div>
@@ -241,7 +264,7 @@ export default function EmergencyContactsSetup({
           <p>
             <strong>Contacts 1 &amp; 2 are required</strong> with a valid mobile
             number and email address. <strong>Contact 3 is optional</strong> —
-            leave it blank if you only want to add 2 contacts.
+            add it only if you want a third person notified.
           </p>
         </section>
 
@@ -255,19 +278,55 @@ export default function EmergencyContactsSetup({
         <form className="setup-form" onSubmit={handleSubmit} noValidate>
           <div className="contacts-form-grid">
             {contacts.map((contact, idx) => {
-              const isOptional = contact.slot === 3
-              const star = isOptional && !isContactFilled(contact) ? '' : ' *'
+              const isThird = contact.slot === 3
+
+              if (isThird && !includeThird) {
+                return (
+                  <div key={contact.slot} className="optional-contact-slot">
+                    <div className="optional-slot-content">
+                      <span className="optional-slot-label">
+                        Emergency Contact 3 · Optional
+                      </span>
+                      <strong>Add a third trusted person?</strong>
+                      <p>
+                        You can continue with just 2 contacts, or add a 3rd
+                        contact anytime now or later from the dashboard.
+                      </p>
+                      <button
+                        type="button"
+                        className="btn-add-third"
+                        onClick={() => setIncludeThird(true)}
+                      >
+                        + Add 3rd Contact
+                      </button>
+                    </div>
+                  </div>
+                )
+              }
 
               return (
                 <fieldset key={contact.slot} className="contact-form-card">
                   <legend className="contact-card-badge">
                     Emergency Contact {contact.slot}
-                    {isOptional ? ' (Optional)' : ''}
+                    {isThird ? ' (Optional)' : ''}
                   </legend>
+
+                  {isThird && (
+                    <div className="optional-remove-row">
+                      <span>Optional contact</span>
+                      <button
+                        type="button"
+                        className="btn-remove-third"
+                        onClick={handleRemoveThird}
+                      >
+                        Skip / Remove
+                      </button>
+                    </div>
+                  )}
 
                   <div className="field-group">
                     <label htmlFor={`contact-name-${contact.slot}`}>
-                      Full name{star}
+                      Full name *
                     </label>
                     <div className="input-wrap">
                       <UserIcon className="input-icon" />
@@ -278,7 +337,7 @@ export default function EmergencyContactsSetup({
                         className={fieldClass(idx, 'name', contact.name)}
                         value={contact.name}
                         onChange={(e) => updateField(idx, 'name', e.target.value)}
-                        required={!isOptional}
+                        required
                       />
                     </div>
                     {showError(idx, 'name') && (
@@ -290,7 +349,7 @@ export default function EmergencyContactsSetup({
 
                   <div className="field-group">
                     <label htmlFor={`contact-rel-${contact.slot}`}>
-                      Relationship{star}
+                      Relationship *
                     </label>
                     <select
                       id={`contact-rel-${contact.slot}`}
@@ -309,7 +368,7 @@ export default function EmergencyContactsSetup({
 
                   <div className="field-group">
                     <label htmlFor={`contact-phone-${contact.slot}`}>
-                      Phone number{star}
+                      Phone number *
                     </label>
                     <div className="input-wrap">
                       <PhoneIcon className="input-icon" />
@@ -320,7 +379,7 @@ export default function EmergencyContactsSetup({
                         className={fieldClass(idx, 'phone', contact.phone)}
                         value={contact.phone}
                         onChange={(e) => updateField(idx, 'phone', e.target.value)}
-                        required={!isOptional}
+                        required
                       />
                     </div>
                     {showError(idx, 'phone') && (
@@ -332,7 +391,7 @@ export default function EmergencyContactsSetup({
 
                   <div className="field-group">
                     <label htmlFor={`contact-email-${contact.slot}`}>
-                      Email address{star}
+                      Email address *
                     </label>
                     <div className="input-wrap">
                       <MailIcon className="input-icon" />
@@ -343,7 +402,7 @@ export default function EmergencyContactsSetup({
                         className={fieldClass(idx, 'email', contact.email)}
                         value={contact.email}
                         onChange={(e) => updateField(idx, 'email', e.target.value)}
-                        required={!isOptional}
+                        required
                       />
                     </div>
                     {showError(idx, 'email') && (
